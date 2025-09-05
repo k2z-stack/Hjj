@@ -1,0 +1,69 @@
+import streamlit as st
+from deep_translator import GoogleTranslator
+from transformers import pipeline
+from PIL import Image
+import requests
+
+# Initialize QA model
+qa_model = pipeline("question-answering", model="distilbert-base-cased-distilled-squad")
+
+# Mock disease detection (for demo only)
+def mock_disease_detection(image):
+    return "Detected: Banana Leaf Spot (Demo Prediction)"
+
+# Weather API (OpenWeatherMap demo)
+def get_weather(city="Thrissur"):
+    api_key = "YOUR_API_KEY"  # Get from https://openweathermap.org/api
+    url = f"http://api.openweathermap.org/data/2.5/weather?q={city}&appid={api_key}&units=metric"
+    resp = requests.get(url).json()
+    if "main" in resp:
+        return f"{resp['main']['temp']}°C, {resp['weather'][0]['description']}"
+    else:
+        return "Weather data not available"
+
+# Streamlit UI
+st.title("🌾 AI-Based Farmer Query Support (Prototype)")
+st.write("Ask your farming query in Malayalam (text input)")
+
+# Text input
+user_query = st.text_area("Enter your query in Malayalam:")
+
+if st.button("Get Answer"):
+    if user_query:
+        # Translate Malayalam → English
+        eng_query = GoogleTranslator(source='ml', target='en').translate(user_query)
+        
+        # Mock QA context
+        context = """
+        Banana leaf spot can be treated with Mancozeb 2g per litre.
+        Government subsidies are available for drip irrigation.
+        Weather in Thrissur is generally humid with frequent rains.
+        """
+        
+        # Get answer from model
+        answer = qa_model(question=eng_query, context=context)['answer']
+        
+        # Translate English → Malayalam
+        mal_answer = GoogleTranslator(source='en', target='ml').translate(answer)
+        
+        st.subheader("Answer:")
+        st.write(mal_answer)
+
+# Image upload
+st.subheader("📷 Upload Crop Image (Prototype Disease Detection)")
+uploaded_image = st.file_uploader("Upload an image", type=["jpg", "png", "jpeg"])
+if uploaded_image:
+    image = Image.open(uploaded_image)
+    st.image(image, caption="Uploaded Image", use_column_width=True)
+    st.write(mock_disease_detection(image))
+
+# Weather Info
+st.subheader("🌦 Weather Info (Thrissur Demo)")
+if st.button("Get Weather"):
+    st.write(get_weather("Thrissur"))
+
+# Feedback
+st.subheader("📝 Feedback")
+feedback = st.text_input("How was the answer?")
+if st.button("Submit Feedback"):
+    st.success("Feedback recorded (demo).")
